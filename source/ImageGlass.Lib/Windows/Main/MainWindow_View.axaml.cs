@@ -672,7 +672,7 @@ public partial class MainWindowView : PhControl
         #endregion // Menu group: View channels
 
 
-        #region Menu group: Edit
+        #region Menu group: Edit & Open with
         if (!imageNotFound) mnuContext.Items.Add("-");
         if (!imageNotFound || hasClipboardImage)
         {
@@ -686,7 +686,22 @@ public partial class MainWindowView : PhControl
             EditingApp.UpdateAppNameForMenuEdit(mnuEdit);
             mnuContext.Items.Add(mnuEdit);
         }
-        #endregion // Menu group: Edit
+
+        // Open with (Windows only)
+        if (BHelper.OS == OSType.Windows)
+        {
+            if (!imageNotFound || hasClipboardImage)
+            {
+                var mnuOpenWith = new PhMenuItem
+                {
+                    LangKey = LangId.Menu_MnuOpenWith,
+                    Command = Core.API.GetApiCommand(API.IG_OpenWith),
+                    HotkeyText = AppAPIProvider.GetMenuHotkeyText(LangId.Menu_MnuOpenWith),
+                };
+                mnuContext.Items.Add(mnuOpenWith);
+            }
+        }
+        #endregion // Menu group: Edit & Open with
 
 
         #region Menu group: Desktop wallpaper, lock screen
@@ -742,7 +757,8 @@ public partial class MainWindowView : PhControl
                 Command = Core.API.GetApiCommand(API.IG_CopyFiles),
                 HotkeyText = AppAPIProvider.GetMenuHotkeyText(LangId.Menu_MnuCopyFile),
             });
-            if (BHelper.OS != OSType.Mac) {
+            if (BHelper.OS != OSType.Mac)
+            {
                 mnuContext.Items.Add(new PhMenuItem
                 {
                     LangKey = LangId.Menu_MnuCutFile,

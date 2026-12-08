@@ -48,6 +48,9 @@ ShellExecuteEx
 SHELLEXECUTEINFOW
 
 SHChangeNotify
+SHFileOperation
+FO_DELETE
+FILEOPERATION_FLAGS
 
 GetNamedPipeClientProcessId
 

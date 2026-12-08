@@ -29,6 +29,7 @@ using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Windows.Storage;
 using Windows.System.UserProfile;
@@ -42,6 +43,9 @@ public class Win32ShellProvider : PhDisposable, IShellProvider
     private static string _foregroundShellPath = string.Empty;
 
     private static string Win32SearchFileExtension => ".search-ms";
+
+    private const int DELETE_RETRY_TIMEOUT_MS = 1000;
+    private const int DELETE_RETRY_INTERVAL_MS = 50;
 
     /// <summary>
     /// Package container that <c>%LocalAppData%</c> writes are redirected into,
@@ -183,6 +187,15 @@ public class Win32ShellProvider : PhDisposable, IShellProvider
     /// </summary>
     public void DeleteFile(string filePath, bool moveToRecycleBin = true)
     {
+        // a just-cancelled read of the photo can hold the file a moment longer, and the shell would show File In Use (#2513)
+        var retryTime = Stopwatch.StartNew();
+        while (retryTime.ElapsedMilliseconds < DELETE_RETRY_TIMEOUT_MS && File.Exists(filePath))
+        {
+            if (Win32FileOperationApi.TryDeleteFileSilently(filePath, moveToRecycleBin)) return;
+            Thread.Sleep(DELETE_RETRY_INTERVAL_MS);
+        }
+
+        // the last attempt keeps the shell's own error UI, for a file another app keeps open
         var option = moveToRecycleBin ? RecycleOption.SendToRecycleBin : RecycleOption.DeletePermanently;
 
         try

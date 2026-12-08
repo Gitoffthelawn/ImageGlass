@@ -79,6 +79,8 @@ public partial class AppAPIProvider
     // its work without popping its own window on top of what the user already asked for
     private static InterlockedBool _hasManualUpdateCheck;
 
+    private static InterlockedBool _isDeletingPhoto;
+
 
     /// <summary>
     /// Gets the windowed layout captured on entering full screen, so a session that ends in full
@@ -851,6 +853,25 @@ public partial class AppAPIProvider
     /// </summary>
     public static async Task IG_DeleteAsync(bool moveToRecycleBin = true)
     {
+        // a Delete key during the await would start a second delete of the same photo (#2513)
+        if (!_isDeletingPhoto.SetTrue()) return;
+
+        try
+        {
+            await DeleteAsync__(moveToRecycleBin);
+        }
+        finally
+        {
+            _isDeletingPhoto.SetFalse();
+        }
+    }
+
+
+    /// <summary>
+    /// Confirms, then sends or permanently deletes the current image and views the next one.
+    /// </summary>
+    private static async Task DeleteAsync__(bool moveToRecycleBin)
+    {
         var filePath = Core.Photos.CurrentFilePath;
         if (!File.Exists(filePath)) return;
 
@@ -897,7 +918,9 @@ public partial class AppAPIProvider
         try
         {
             await IG_UnloadAsync();
-            BHelper.DeleteFile(filePath, moveToRecycleBin);
+
+            // on the UI thread the shell pumps input into re-entrant calls, and its retry wait stalls the cancel of this photo's load
+            await Task.Run(() => BHelper.DeleteFile(filePath, moveToRecycleBin));
 
             // the watcher event may not have arrived yet, so update the list here
             Core.Photos.Remove(filePath);
